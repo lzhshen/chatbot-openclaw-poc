@@ -1,0 +1,29 @@
+{
+  "name": "responses-chat-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build:server": "tsc -p tsconfig.json",
+    "build:client": "esbuild src/public/app.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/public/app.js",
+    "build:assets": "mkdir -p dist/public && cp src/public/index.html src/public/styles.css dist/public/",
+    "build": "npm run clean && npm run build:server && npm run build:client && npm run build:assets",
+    "dev": "npm run build && node --watch dist/server.js",
+    "start": "node dist/server.js",
+    "test": "node --import tsx --test tests/**/*.test.ts",
+    "smoke:real": "node --import tsx scripts/smoke-real.ts"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.6",
+    "express": "^4.21.2",
+    "marked": "^16.4.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.15",
+    "esbuild": "^0.25.9",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}

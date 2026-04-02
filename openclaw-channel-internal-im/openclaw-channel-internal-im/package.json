@@ -1,0 +1,14 @@
+{
+  "name": "openclaw-channel-internal-im",
+  "version": "1.0.0",
+  "main": "index.js",
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ]
+  },
+  "dependencies": {
+    "express": "^4.22.1",
+    "ws": "^8.20.0"
+  }
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gateway WebSocket Chat Demo</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">OpenClaw Gateway</p>
+          <h1>WebSocket Chat Demo</h1>
+          <p class="subcopy">
+            这个示例通过本地 Node 服务连接 OpenClaw Gateway 原生 WebSocket 协议，使用
+            <code>connect</code>、<code>chat.history</code>、<code>chat.send</code> 和
+            <code>chat</code> 事件完成会话。
+          </p>
+          <div class="session-row">
+            <span class="session-label">当前会话</span>
+            <code id="session-key" class="session-pill">demo:websocket-chat</code>
+          </div>
+        </div>
+        <button id="new-session-button" class="ghost-button" type="button">新建会话</button>
+      </header>
+
+      <main class="chat-panel">
+        <section id="messages" class="messages" aria-live="polite"></section>
+      </main>
+
+      <footer class="composer-shell">
+        <div id="status" class="status" data-kind="idle">就绪</div>
+        <form id="composer" class="composer">
+          <label class="composer-label" for="message-input">输入消息</label>
+          <textarea
+            id="message-input"
+            name="message"
+            placeholder="例如：请概括一下当前 OpenClaw Gateway WebSocket 协议的握手与 chat.send 流程。"
+            rows="3"
+          ></textarea>
+          <div class="composer-actions">
+            <p class="hint">Enter 发送，Shift + Enter 换行</p>
+            <button id="send-button" class="primary-button" type="submit">发送</button>
+          </div>
+        </form>
+      </footer>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

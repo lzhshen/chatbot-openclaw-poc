@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mock Internal IM</title>
+    <!-- Markdown 渲染依赖 -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f8f9fa;
+        --bg-white: #ffffff;
+        --panel: #ffffff;
+        --panel-2: #f5f5f5;
+        --border: rgba(0, 0, 0, 0.08);
+        --text: #333333;
+        --muted: #888888;
+        --accent: #e85a4f;
+        --accent-light: rgba(232, 90, 79, 0.1);
+        --good: #22c55e;
+        --bad: #f87171;
+        --shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: var(--text);
+        background: var(--bg);
+      }
+      .hidden { display: none !important; }
+      
+      /* 登录页面样式 */
+      .login-shell {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: linear-gradient(135deg, #fff5f4 0%, #f8f9fa 100%);
+      }
+      .login-card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        width: min(420px, 100%);
+        padding: 32px;
+      }
+      .login-card h1 {
+        margin: 0 0 8px;
+        font-size: 24px;
+        font-weight: 600;
+        color: var(--text);
+      }
+      .muted {
+        color: var(--muted);
+        line-height: 1.6;
+        font-size: 14px;
+      }
+      .login-form {
+        display: grid;
+        gap: 16px;
+        margin-top: 24px;
+      }
+      label {
+        display: grid;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text);
+      }
+      input, textarea, button {
+        font: inherit;
+      }
+      input, textarea {
+        width: 100%;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        padding: 12px 16px;
+        transition: border-color 0.2s, box-shadow 0.2s;
+      }
+      input:focus, textarea:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-light);
+      }
+      textarea {
+        min-height: 56px;
+        resize: none;
+      }
+      button {
+        border: 0;
+        border-radius: 10px;
+        padding: 12px 24px;
+        background: var(--accent);
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.1s;
+      }
+      button:hover {
+        background: #d64a3f;
+      }
+      button:active {
+        transform: scale(0.98);
+      }
+      .hint-list {
+        margin: 20px 0 0;
+        padding-left: 18px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .hint-list li {
+        margin-bottom: 4px;
+      }
+      .error {
+        margin-top: 12px;
+        color: var(--bad);
+        min-height: 22px;
+        font-size: 14px;
+      }
+      
+      /* 主应用布局 - 全宽无侧栏 */
+      .layout {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      
+      /* 顶部导航栏 */
+      .top-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 24px;
+        background: var(--bg-white);
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+      }
+      .nav-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 15px;
+        color: var(--text);
+      }
+      .nav-left .logo {
+        font-weight: 600;
+        color: var(--accent);
+      }
+      .nav-left .separator {
+        color: var(--muted);
+      }
+      .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .user-info {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 14px;
+        background: var(--panel-2);
+        border-radius: 20px;
+        font-size: 14px;
+      }
+      .user-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--bad);
+      }
+      .status-dot.online {
+        background: var(--good);
+      }
+      .icon-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 1px solid var(--accent);
+        background: transparent;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background 0.2s;
+        padding: 0;
+      }
+      .icon-btn:hover {
+        background: var(--accent-light);
+      }
+      
+      /* 主内容区 */
+      main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        max-width: 900px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+      
+      /* 消息区域 */
+      #messages {
+        flex: 1;
+        padding: 24px 0;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .message {
+        max-width: 75%;
+        padding: 12px 16px;
+        border-radius: 16px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      }
+      .message.user {
+        align-self: flex-end;
+        background: var(--accent);
+        color: white;
+        border: none;
+      }
+      .message.user .meta {
+        color: rgba(255, 255, 255, 0.7);
+      }
+      .message-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .message-row.user {
+        flex-direction: row-reverse;
+      }
+      .message-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        flex-shrink: 0;
+      }
+      .message-row.user .message-avatar {
+        background: var(--panel-2);
+        color: var(--text);
+      }
+      .meta {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      .message-text {
+        line-height: 1.6;
+        word-break: break-word;
+      }
+      
+      /* 底部输入区 */
+      .composer {
+        padding: 16px 0 24px;
+        background: var(--bg);
+        position: sticky;
+        bottom: 0;
+      }
+      .composer-inner {
+        background: var(--bg-white);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 12px 16px;
+        box-shadow: var(--shadow);
+      }
+      .composer form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .composer textarea {
+        border: none;
+        background: transparent;
+        padding: 0;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      .composer textarea:focus {
+        box-shadow: none;
+      }
+      .composer-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .composer-icons {
+        display: flex;
+        gap: 8px;
+      }
+      .composer-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s, color 0.2s;
+        padding: 0;
+      }
+      .composer-icon:hover {
+        background: var(--panel-2);
+        color: var(--text);
+      }
+      .send-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      
+      /* 空状态 */
+      .empty {
+        color: var(--muted);
+        padding: 40px 20px;
+        text-align: center;
+        font-size: 14px;
+      }
+      
+      /* Markdown 渲染样式 */
+      .message-text h1, .message-text h2, .message-text h3 {
+        margin: 0.5em 0 0.3em;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      .message-text h1 { font-size: 1.4em; }
+      .message-text h2 { font-size: 1.2em; }
+      .message-text h3 { font-size: 1.1em; }
+      .message-text p {
+        margin: 0.4em 0;
+        line-height: 1.6;
+      }
+      .message-text ul, .message-text ol {
+        margin: 0.4em 0;
+        padding-left: 1.5em;
+      }
+      .message-text li {
+        margin: 0.2em 0;
+      }
+      .message-text blockquote {
+        margin: 0.5em 0;
+        padding: 0.3em 0.8em;
+        border-left: 3px solid var(--accent);
+        background: var(--accent-light);
+        border-radius: 0 6px 6px 0;
+      }
+      .message-text code {
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: var(--panel-2);
+        font-size: 0.9em;
+        font-family: "SF Mono", Monaco, Consolas, monospace;
+      }
+      .message-text pre {
+        margin: 0.5em 0;
+        padding: 12px;
+        border-radius: 8px;
+        background: var(--panel-2);
+        overflow-x: auto;
+      }
+      .message-text pre code {
+        padding: 0;
+        background: transparent;
+        font-size: 13px;
+      }
+      .message-text a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .message-text a:hover {
+        text-decoration: underline;
+      }
+      .message-text hr {
+        border: none;
+        border-top: 1px solid var(--border);
+        margin: 0.8em 0;
+      }
+      .message-text table {
+        border-collapse: collapse;
+        margin: 0.5em 0;
+        font-size: 0.95em;
+      }
+      .message-text th, .message-text td {
+        border: 1px solid var(--border);
+        padding: 6px 12px;
+        text-align: left;
+      }
+      .message-text th {
+        background: var(--panel-2);
+        font-weight: 600;
+      }
+      
+      /* 用户消息中的 Markdown 样式调整 */
+      .message.user .message-text code {
+        background: rgba(255,255,255,0.2);
+      }
+      .message.user .message-text pre {
+        background: rgba(255,255,255,0.15);
+      }
+      .message.user .message-text a {
+        color: #fff;
+        text-decoration: underline;
+      }
+      .message.user .message-text blockquote {
+        background: rgba(255,255,255,0.15);
+        border-left-color: rgba(255,255,255,0.6);
+      }
+      .message.user .message-text th {
+        background: rgba(255,255,255,0.15);
+      }
+      
+      /* 错误提示样式 */
+      .error-toast {
+        position: fixed;
+        bottom: 100px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--bad);
+        color: white;
+        padding: 12px 24px;
+        border-radius: 8px;
+        font-size: 14px;
+        z-index: 1000;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        max-width: 80%;
+        text-align: center;
+        animation: fadeInUp 0.3s ease;
+      }
+      @keyframes fadeInUp {
+        from {
+          opacity: 0;
+          transform: translateX(-50%) translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(-50%) translateY(0);
+        }
+      }
+      
+      /* 隐藏的侧栏相关元素 */
+      aside {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 登录页面 -->
+    <section id="loginView" class="login-shell">
+      <div class="login-card">
+        <h1>CCB-Claw 登录</h1>
+        <div class="muted">
+          请输入预设用户名和统一密码登录。<br />
+          密码统一为 <code>123456</code>。
+        </div>
+
+        <form id="loginForm" class="login-form">
+          <label>
+            用户名
+            <input id="usernameInput" placeholder="例如：user1" autocomplete="username" />
+          </label>
+          <label>
+            密码
+            <input id="passwordInput" type="password" value="123456" autocomplete="current-password" />
+          </label>
+          <button type="submit">登录</button>
+        </form>
+
+        <ul class="hint-list">
+          <li><code>user1</code> → 测试用户1</li>
+          <li><code>user2</code> → 测试用户2</li>
+          <li><code>user3</code> → 测试用户3</li>
+          <li><code>user4</code> → 测试用户4</li>
+          <li><code>user5</code> → 测试用户5</li>
+        </ul>
+
+        <div id="loginError" class="error"></div>
+      </div>
+    </section>
+
+    <!-- 主应用界面 -->
+    <div id="appView" class="layout hidden">
+      <!-- 顶部导航栏 -->
+      <nav class="top-nav">
+        <div class="nav-left">
+          <span class="logo">CCB-Claw</span>
+          <span class="separator">›</span>
+          <span id="title">聊天</span>
+        </div>
+        <div class="nav-right">
+          <div class="user-info">
+            <span id="statusDot" class="status-dot"></span>
+            <span id="userDisplayName">未登录</span>
+            <div class="user-avatar" id="userAvatar">?</div>
+          </div>
+          <button class="icon-btn" id="logoutBtn" title="退出登录">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16,17 21,12 16,7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
+        </div>
+      </nav>
+
+      <!-- 隐藏的数据容器（保持JS兼容） -->
+      <div style="display:none">
+        <div id="currentUser"></div>
+        <div id="accountList"></div>
+        <div id="conversationList"></div>
+        <div id="subtitle"></div>
+        <div id="statusText"></div>
+      </div>
+
+      <!-- 主内容区 -->
+      <main>
+        <div id="messages"></div>
+
+        <div class="composer">
+          <div class="composer-inner">
+            <form id="composer">
+              <textarea id="input" placeholder="输入消息...(按 Enter 发送)" rows="1"></textarea>
+              <div class="composer-actions">
+                <div class="composer-icons">
+                  <button type="button" class="composer-icon" title="附件">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                    </svg>
+                  </button>
+                  <button type="button" class="composer-icon" title="语音">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                      <line x1="12" y1="19" x2="12" y2="23"/>
+                      <line x1="8" y1="23" x2="16" y2="23"/>
+                    </svg>
+                  </button>
+                </div>
+                <button type="submit" class="send-btn" title="发送">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="22" y1="2" x2="11" y2="13"/>
+                    <polygon points="22,2 15,22 11,13 2,9"/>
+                  </svg>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const API_BASE_URL = {{ api_base_url|tojson }};
+      const UI_WS_URL = {{ ui_ws_url|tojson }};
+      
+      // ============================================================
+      // Markdown 渲染配置开关
+      // ============================================================
+      // markdown.enabled: 是否启用 Markdown 渲染（总开关）
+      // markdown.forUserMessages: 是否对用户消息启用 Markdown 渲染
+      // markdown.forAssistantMessages: 是否对 AI 回复启用 Markdown 渲染
+      // ============================================================
+      const MARKDOWN_CONFIG = {
+        enabled: true,              // 总开关：false 则所有消息都不渲染 Markdown
+        forUserMessages: false,     // 用户消息：默认关闭，保持纯文本
+        forAssistantMessages: true, // AI 回复：默认开启，支持格式化内容
+      };
+      
+      const state = {
+        token: null,
+        currentUser: null,
+        accounts: [],
+        bindings: [],
+        conversations: [],
+        currentConversationId: null,
+        socket: null,
+      };
+
+      const loginViewEl = document.getElementById("loginView");
+      const appViewEl = document.getElementById("appView");
+      const loginErrorEl = document.getElementById("loginError");
+      const usernameInputEl = document.getElementById("usernameInput");
+      const passwordInputEl = document.getElementById("passwordInput");
+      const currentUserEl = document.getElementById("currentUser");
+      const accountListEl = document.getElementById("accountList");
+      const conversationListEl = document.getElementById("conversationList");
+      const messagesEl = document.getElementById("messages");
+      const titleEl = document.getElementById("title");
+      const subtitleEl = document.getElementById("subtitle");
+      const inputEl = document.getElementById("input");
+      const statusDotEl = document.getElementById("statusDot");
+      const statusTextEl = document.getElementById("statusText");
+      const userDisplayNameEl = document.getElementById("userDisplayName");
+      const userAvatarEl = document.getElementById("userAvatar");
+      const logoutBtnEl = document.getElementById("logoutBtn");
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      // 显示错误提示
+      function showError(message, duration = 3000) {
+        // 移除已有的错误提示
+        const existingToast = document.querySelector(".error-toast");
+        if (existingToast) {
+          existingToast.remove();
+        }
+        // 创建新的错误提示
+        const toast = document.createElement("div");
+        toast.className = "error-toast";
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        // 自动移除
+        setTimeout(() => {
+          if (toast.parentNode) {
+            toast.remove();
+          }
+        }, duration);
+      }
+
+      // Markdown 渲染函数
+      function renderMarkdown(text) {
+        if (!text) return "";
+        // 配置 marked
+        marked.setOptions({
+          breaks: true,      // 支持 GFM 换行
+          gfm: true,         // 启用 GitHub Flavored Markdown
+        });
+        const html = marked.parse(text);
+        // 使用 DOMPurify 净化 HTML，防止 XSS
+        return DOMPurify.sanitize(html);
+      }
+
+      // 根据消息来源和配置决定渲染方式
+      function renderMessageText(text, isUserMessage) {
+        // 总开关关闭时，所有消息都保持纯文本
+        if (!MARKDOWN_CONFIG.enabled) {
+          return escapeHtml(text).replaceAll("\n", "<br>");
+        }
+        // 根据消息类型和对应开关决定是否渲染 Markdown
+        const shouldRenderMarkdown = isUserMessage 
+          ? MARKDOWN_CONFIG.forUserMessages 
+          : MARKDOWN_CONFIG.forAssistantMessages;
+        
+        if (shouldRenderMarkdown) {
+          return renderMarkdown(text);
+        }
+        return escapeHtml(text).replaceAll("\n", "<br>");
+      }
+
+      function authHeaders(extra = {}) {
+        return {
+          "Content-Type": "application/json",
+          "X-Mock-Token": state.token || "",
+          ...extra,
+        };
+      }
+
+      function showLogin(error = "") {
+        loginViewEl.classList.remove("hidden");
+        appViewEl.classList.add("hidden");
+        loginErrorEl.textContent = error;
+      }
+
+      function showApp() {
+        loginViewEl.classList.add("hidden");
+        appViewEl.classList.remove("hidden");
+      }
+
+      function setPresence() {
+        const onlineCount = state.accounts.filter((item) => item.connected).length;
+        statusDotEl.className = `status-dot${onlineCount ? " online" : ""}`;
+        statusTextEl.textContent = onlineCount ? `${onlineCount} 个账号在线` : "暂无在线账号";
+      }
+
+      function updateUserDisplay() {
+        if (state.currentUser) {
+          const name = state.currentUser.userName || state.currentUser.username || "用户";
+          userDisplayNameEl.textContent = name;
+          userAvatarEl.textContent = name.charAt(0).toUpperCase();
+        } else {
+          userDisplayNameEl.textContent = "未登录";
+          userAvatarEl.textContent = "?";
+        }
+      }
+
+      function renderAccounts() {
+        accountListEl.innerHTML = "";
+        if (!state.accounts.length) {
+          accountListEl.innerHTML = '<div class="empty">当前用户没有绑定账号。</div>';
+          return;
+        }
+
+        for (const account of state.accounts) {
+          const item = document.createElement("div");
+          item.className = "item";
+          item.innerHTML = `
+            <div class="item-title">${escapeHtml(account.accountId)}</div>
+            <div class="item-subtitle">
+              ${account.connected ? "在线" : "离线"} · 用户 <code>${escapeHtml(account.userId || "-")}</code>
+            </div>
+          `;
+          accountListEl.appendChild(item);
+        }
+      }
+
+      function renderConversations() {
+        conversationListEl.innerHTML = "";
+        if (!state.conversations.length) {
+          conversationListEl.innerHTML = '<div class="empty">当前用户还没有会话。</div>';
+          return;
+        }
+
+        for (const conversation of state.conversations) {
+          const item = document.createElement("div");
+          item.className = `item${conversation.id === state.currentConversationId ? " active" : ""}`;
+          const last = conversation.messages?.[conversation.messages.length - 1];
+          item.innerHTML = `
+            <div class="item-title">${escapeHtml(conversation.userName || conversation.title)}</div>
+            <div class="item-subtitle">
+              会话 <code>${escapeHtml(conversation.id)}</code><br>
+              账号 <code>${escapeHtml(conversation.accountId || "-")}</code>
+              ${last ? `<br>最近：${escapeHtml(String(last.text).slice(0, 32))}` : ""}
+            </div>
+          `;
+          item.onclick = () => {
+            state.currentConversationId = conversation.id;
+            render();
+          };
+          conversationListEl.appendChild(item);
+        }
+      }
+
+      function renderMessages() {
+        const conversation = state.conversations.find((item) => item.id === state.currentConversationId) || null;
+        if (!conversation) {
+          titleEl.textContent = "聊天";
+          subtitleEl.textContent = "当前登录用户还没有可展示的消息";
+          messagesEl.innerHTML = '<div class="empty">发送第一条消息开始测试。</div>';
+          return;
+        }
+
+        titleEl.textContent = "聊天";
+        subtitleEl.textContent = `用户 ${conversation.userId || "-"} · 账号 ${conversation.accountId || "-"} · ${conversation.messages?.length || 0} 条消息`;
+        messagesEl.innerHTML = "";
+
+        for (const message of conversation.messages || []) {
+          const isUser = message.source === "user";
+          const senderName = message.senderName || (isUser ? "我" : "助手");
+          const avatarLetter = senderName.charAt(0).toUpperCase();
+          
+          const row = document.createElement("div");
+          row.className = `message-row ${isUser ? "user" : ""}`;
+          row.innerHTML = `
+            <div class="message-avatar">${escapeHtml(avatarLetter)}</div>
+            <div class="message ${isUser ? "user" : ""}">
+              <div class="meta">
+                <span>${escapeHtml(senderName)}</span>
+                <span>${new Date(message.updatedAt || message.createdAt).toLocaleTimeString()}</span>
+              </div>
+              <div class="message-text">${renderMessageText(message.text, isUser)}</div>
+            </div>
+          `;
+          messagesEl.appendChild(row);
+        }
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      function render() {
+        currentUserEl.innerHTML = state.currentUser
+          ? `${escapeHtml(state.currentUser.userName)}<br><span class="muted"><code>${escapeHtml(state.currentUser.username)}</code> · <code>${escapeHtml(state.currentUser.userId)}</code></span>`
+          : "未登录";
+        if (!state.currentConversationId && state.conversations.length) {
+          state.currentConversationId = state.conversations[0].id;
+        }
+        updateUserDisplay();
+        setPresence();
+        renderAccounts();
+        renderConversations();
+        renderMessages();
+      }
+
+      function upsertConversationMessage(message) {
+        let conversation = state.conversations.find((item) => item.id === message.conversationId);
+        if (!conversation) {
+          conversation = {
+            id: message.conversationId,
+            title: state.currentUser?.userName || message.conversationId,
+            chatType: "direct",
+            createdAt: message.createdAt,
+            userId: message.userId,
+            userName: state.currentUser?.userName || message.userId,
+            accountId: message.accountId,
+            messages: [],
+          };
+          state.conversations.push(conversation);
+        }
+        conversation.accountId = message.accountId || conversation.accountId;
+        if (!conversation.messages) {
+          conversation.messages = [];
+        }
+        conversation.messages.push(message);
+      }
+
+      async function apiFetch(url, options = {}) {
+        const absoluteUrl = /^https?:\/\//i.test(url) ? url : `${API_BASE_URL}${url}`;
+        const response = await fetch(absoluteUrl, {
+          ...options,
+          headers: authHeaders(options.headers || {}),
+        });
+        if (response.status === 401) {
+          localStorage.removeItem("mock-im-token");
+          localStorage.removeItem("mock-im-user");
+          state.token = null;
+          state.currentUser = null;
+          if (state.socket) {
+            state.socket.close();
+            state.socket = null;
+          }
+          showLogin("登录已失效，请重新登录");
+          throw new Error("unauthorized");
+        }
+        if (!response.ok) {
+          let message = `请求失败: ${response.status}`;
+          try {
+            const payload = await response.clone().json();
+            message = payload.error || message;
+          } catch (_error) {}
+          throw new Error(message);
+        }
+        return response;
+      }
+
+      async function loadData() {
+        const [accountsResp, bindingsResp, conversationsResp] = await Promise.all([
+          apiFetch("/api/accounts"),
+          apiFetch("/api/bindings"),
+          apiFetch("/api/conversations"),
+        ]);
+        const accountsData = await accountsResp.json();
+        const bindingsData = await bindingsResp.json();
+        const conversationsData = await conversationsResp.json();
+        const conversations = [];
+
+        for (const conversation of conversationsData.conversations || []) {
+          const messageResp = await apiFetch(`/api/conversations/${conversation.id}/messages`);
+          const messageData = await messageResp.json();
+          conversations.push({ ...conversation, messages: messageData.messages || [] });
+        }
+
+        state.accounts = accountsData.accounts || [];
+        state.bindings = bindingsData.bindings || [];
+        state.conversations = conversations;
+        render();
+      }
+
+      function connectSocket() {
+        if (state.socket) {
+          state.socket.close();
+        }
+        const socket = new WebSocket(UI_WS_URL);
+        state.socket = socket;
+
+        socket.addEventListener("open", () => {
+          socket.send(JSON.stringify({ type: "auth", token: state.token }));
+        });
+
+        socket.addEventListener("message", (event) => {
+          const payload = JSON.parse(event.data);
+          if (payload.type === "snapshot") {
+            state.accounts = payload.accounts || [];
+            state.bindings = payload.bindings || [];
+            state.conversations = payload.conversations || [];
+            render();
+            return;
+          }
+          if (payload.type === "presence") {
+            const index = state.accounts.findIndex((item) => item.accountId === payload.accountId);
+            if (index >= 0) {
+              state.accounts[index] = payload.account;
+            } else if (payload.account) {
+              state.accounts.push(payload.account);
+            }
+            render();
+            return;
+          }
+          if (payload.type === "message.created") {
+            upsertConversationMessage(payload.message);
+            render();
+          }
+        });
+      }
+
+      async function bootAuthenticated() {
+        showApp();
+        await loadData();
+        connectSocket();
+      }
+
+      document.getElementById("loginForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        loginErrorEl.textContent = "";
+        const response = await fetch(`${API_BASE_URL}/api/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: usernameInputEl.value.trim(),
+            password: passwordInputEl.value,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) {
+          showLogin(data.error || "登录失败");
+          return;
+        }
+
+        state.token = data.token;
+        state.currentUser = data.user;
+        localStorage.setItem("mock-im-token", state.token);
+        localStorage.setItem("mock-im-user", JSON.stringify(state.currentUser));
+        await bootAuthenticated();
+      });
+
+      document.getElementById("composer").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const text = inputEl.value.trim();
+        if (!text) {
+          return;
+        }
+        const conversationId = state.currentConversationId || `direct:${state.currentUser.userId}`;
+        try {
+          const response = await apiFetch("/api/user-messages", {
+            method: "POST",
+            body: JSON.stringify({
+              conversationId,
+              text,
+            }),
+          });
+          const data = await response.json();
+          if (!response.ok || !data.ok) {
+            // 显示后端返回的错误信息
+            showError(data.error || "发送消息失败");
+            return;
+          }
+          inputEl.value = "";
+        } catch (error) {
+          // 处理网络错误或其他异常
+          if (error.message !== "unauthorized") {
+            showError("发送消息失败，请稍后重试");
+          }
+        }
+      });
+
+      // 回车发送消息
+      inputEl.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          document.getElementById("composer").dispatchEvent(new Event("submit"));
+        }
+      });
+
+      // 退出登录
+      logoutBtnEl.addEventListener("click", () => {
+        localStorage.removeItem("mock-im-token");
+        localStorage.removeItem("mock-im-user");
+        state.token = null;
+        state.currentUser = null;
+        state.accounts = [];
+        state.bindings = [];
+        state.conversations = [];
+        state.currentConversationId = null;
+        if (state.socket) {
+          state.socket.close();
+          state.socket = null;
+        }
+        showLogin();
+      });
+
+      async function restoreSession() {
+        const token = localStorage.getItem("mock-im-token");
+        const userRaw = localStorage.getItem("mock-im-user");
+        if (!token || !userRaw) {
+          showLogin();
+          return;
+        }
+        state.token = token;
+        state.currentUser = JSON.parse(userRaw);
+        try {
+          const response = await apiFetch("/api/me");
+          const data = await response.json();
+          state.currentUser = data.user;
+          await bootAuthenticated();
+        } catch (_error) {
+          showLogin("请重新登录");
+        }
+      }
+
+      restoreSession().catch(() => showLogin("请重新登录"));
+    </script>
+  </body>
+</html>

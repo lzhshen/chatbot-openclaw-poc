@@ -1,0 +1,13 @@
+{
+  "id": "openclaw-channel-internal-im",
+  "channels": ["channel-internal-im"],
+  "name": "Internal IM Channel",
+  "version": "1.0.0",
+  "description": "Internal enterprise IM channel plugin for OpenClaw",
+  "main": "index.js",
+  "configSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": true
+  }
+}
